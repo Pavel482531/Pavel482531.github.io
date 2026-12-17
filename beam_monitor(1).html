@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Частота коливань балки</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #f4f4f4;
+    color: #1a1a1a;
+    font-family: Arial, Helvetica, sans-serif;
+    overscroll-behavior-y: contain;
+  }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+
+  #tabbar {
+    position: sticky; top: 0; z-index: 50;
+    background: #fff;
+    border-bottom: 1px solid #ccc;
+    display: flex; gap: 6px;
+    padding: 8px 10px;
+    padding-top: calc(8px + env(safe-area-inset-top));
+  }
+  .tab {
+    flex: 1;
+    padding: 10px 4px;
+    border: 1px solid #bbb;
+    background: #fff;
+    color: #333;
+    font-size: 14px;
+    text-align: center;
+    cursor: pointer;
+    border-radius: 4px;
+    user-select: none;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tab.active { background: #3572d0; border-color: #3572d0; color: #fff; }
+
+  main { padding: 12px; max-width: 720px; margin: 0 auto; }
+
+  .card {
+    background: #fff;
+    border: 1px solid #d9d9d9;
+    border-radius: 6px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .card h3 { margin: 0 0 10px; font-size: 15px; font-weight: bold; }
+  .card h3 .sub { font-weight: normal; color: #777; font-size: 12.5px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 11px 14px;
+    border-radius: 4px;
+    border: 1px solid #999;
+    background: #fff;
+    color: #222;
+    font-size: 15px;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .btn:active { background: #e8e8e8; }
+  .btn:disabled { opacity: .45; }
+  .btn.primary { background: #3572d0; border-color: #3572d0; color: #fff; }
+  .btn.rec { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .btn.stop { background: #e4e4e4; border-color: #888; color: #222; }
+  .btn.small { padding: 8px 12px; font-size: 13px; min-height: 36px; }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btnrow .btn { flex: 1; min-width: 120px; }
+
+  .hint { font-size: 13px; color: #555; line-height: 1.55; margin: 10px 0 0; }
+  .hint b { color: #1a1a1a; }
+
+  /* Камера */
+  .camwrap {
+    position: relative;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 4 / 3;
+    margin-bottom: 10px;
+  }
+  .camwrap video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .camwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .camwrap .nocam {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #aaa; font-size: 14px; text-align: center; padding: 20px;
+  }
+  .recbadge {
+    position: absolute; top: 8px; left: 8px;
+    background: #c0392b; color: #fff;
+    font-size: 12px; font-weight: bold;
+    padding: 3px 9px; border-radius: 3px; z-index: 5;
+  }
+  .recbadge .dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: #fff; margin-right: 5px; animation: blink 1s infinite;
+  }
+  @keyframes blink { 50% { opacity: .25; } }
+  .fpsbadge {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(0,0,0,.55); color: #fff;
+    font-size: 11.5px; padding: 3px 8px; border-radius: 3px; z-index: 5;
+  }
+  .markinfo {
+    position: absolute; bottom: 8px; left: 8px; right: 8px;
+    background: rgba(0,0,0,.55); color: #fff;
+    font-size: 12px; padding: 5px 9px; border-radius: 3px;
+    display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; z-index: 5;
+  }
+  .selectmsg {
+    position: absolute; inset: 0;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.45); color: #fff; font-size: 14px;
+    z-index: 6; padding: 16px; text-align: center;
+  }
+  .selectmsg.show { display: flex; }
+
+  /* Інерційний канал */
+  .phonehint {
+    background: #f7f7f7; border: 1px solid #ddd; border-radius: 4px;
+    padding: 10px 12px; margin-bottom: 10px;
+    font-size: 13px; color: #555; line-height: 1.5;
+  }
+  .axbtns { display: flex; gap: 6px; margin-bottom: 10px; }
+  .axbtn {
+    flex: 1; padding: 9px 4px;
+    border: 1px solid #bbb; background: #fff; border-radius: 4px;
+    text-align: center; cursor: pointer; color: #333;
+    font-weight: bold; font-size: 14px;
+  }
+  .axbtn.active { background: #3572d0; color: #fff; border-color: #3572d0; }
+  .axbtn small { display: block; font-size: 11px; font-weight: normal; margin-top: 2px; }
+
+  .livewrap { position: relative; }
+  .livewrap .liveval {
+    position: absolute; top: 6px; left: 8px;
+    font-size: 12px; color: #555; font-weight: bold;
+    background: rgba(255,255,255,.85);
+    padding: 2px 7px; border-radius: 3px; z-index: 3;
+  }
+  canvas.chart {
+    width: 100%; height: auto;
+    background: #fff;
+    border: 1px solid #ccc; border-radius: 4px;
+    display: block;
+    touch-action: none;
+  }
+  .axlegend { display: flex; gap: 14px; margin-top: 6px; font-size: 12px; color: #555; }
+  .axlegend .li { display: flex; align-items: center; gap: 5px; }
+  .axlegend .sw { width: 14px; height: 3px; }
+
+  /* Форма теорії */
+  .frm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .frm .full { grid-column: 1 / -1; }
+  .fld label { display: block; font-size: 12.5px; color: #555; margin-bottom: 4px; }
+  .fld label .u { color: #3572d0; }
+  .fld input, .fld select {
+    width: 100%; padding: 10px;
+    border: 1px solid #999; border-radius: 4px;
+    background: #fff; color: #1a1a1a;
+    font-size: 16px;
+  }
+  .fld input:focus { border-color: #3572d0; outline: none; }
+
+  .theorybox {
+    background: #f7f7f7; border: 1px solid #ddd; border-radius: 4px;
+    padding: 10px 12px; margin-top: 12px;
+  }
+  .theorybox .row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 5px 0; font-size: 13.5px; color: #333;
+  }
+  .theorybox .row .v { font-weight: bold; font-size: 14.5px; color: #1a1a1a; }
+  .theorybox .row.big { border-top: 1px solid #ddd; margin-top: 5px; padding-top: 9px; }
+  .theorybox .row.big .v { font-size: 17px; }
+
+  /* Результати */
+  .resgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .resbox {
+    background: #fff; border: 1px solid #ddd; border-radius: 4px;
+    padding: 12px 8px; text-align: center;
+  }
+  .resbox .lbl { font-size: 12px; color: #777; margin-bottom: 5px; }
+  .resbox .val { font-size: 22px; font-weight: bold; }
+  .resbox .unit { font-size: 12px; color: #777; }
+  .resbox.opt .val { color: #1f5fa8; }
+  .resbox.inert .val { color: #b05a00; }
+  .resbox.theo .val { color: #1e7d46; }
+
+  .verdict {
+    margin-top: 12px;
+    border: 1px solid #ddd; background: #f7f7f7; border-radius: 4px;
+    padding: 12px; font-size: 13.5px; line-height: 1.6; color: #333;
+  }
+  .verdict b { color: #1a1a1a; }
+  .verdict .ok { color: #1e7d46; font-weight: bold; }
+  .verdict .warn { color: #c0392b; font-weight: bold; }
+
+  .histtable { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  .histtable th, .histtable td { padding: 7px 6px; text-align: left; border-bottom: 1px solid #e2e2e2; }
+  .histtable th { color: #777; font-size: 12px; }
+  .histtable td.n { font-variant-numeric: tabular-nums; }
+  .histtable tr:last-child td { border-bottom: none; }
+  .empty { color: #777; font-size: 13px; text-align: center; padding: 16px 8px; }
+
+  .toast {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: #333; color: #fff;
+    padding: 10px 16px; border-radius: 4px;
+    font-size: 13.5px;
+    z-index: 200; opacity: 0; pointer-events: none;
+    transition: opacity .2s;
+    max-width: 92vw; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 420px) {
+    .tab { font-size: 12.5px; padding: 9px 2px; }
+    main { padding: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="tabbar">
+  <div class="tab active" id="tab-opt">Оптика</div>
+  <div class="tab" id="tab-inert">Інерція</div>
+  <div class="tab" id="tab-theory">Теорія</div>
+  <div class="tab" id="tab-res">Підсумок</div>
+</div>
+
+<main>
+
+<!-- ================= ОПТИЧНИЙ КАНАЛ ================= -->
+<section id="page-opt">
+  <div class="card">
+    <h3>Оптичний канал <span class="sub">(камера)</span></h3>
+    <div class="camwrap" id="camwrap">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="overlay"></canvas>
+      <div class="recbadge hidden" id="recbadge"><span class="dot"></span>ЗАПИС</div>
+      <div class="fpsbadge hidden" id="fpsbadge">— fps</div>
+      <div class="markinfo hidden" id="markinfo"><span id="markpos">мітка: —</span><span id="markdelta">Δ: —</span></div>
+      <div class="nocam" id="nocam">Камера ще не увімкнена</div>
+      <div class="selectmsg" id="selectmsg">Торкніться мітки на зображенні балки</div>
+    </div>
+
+    <div class="btnrow">
+      <button class="btn primary" id="btn-cam">Увімкнути камеру</button>
+      <button class="btn" id="btn-mark" disabled>Вибрати мітку</button>
+    </div>
+    <div class="btnrow" style="margin-top:8px">
+      <button class="btn rec" id="btn-rec" disabled>Почати запис</button>
+      <button class="btn" id="btn-cam-off" disabled>Вимкнути камеру</button>
+    </div>
+
+    <p class="hint">
+      <b>Як користуватись:</b> закріпіть телефон нерухомо, наведіть камеру на кінець балки.
+      Натисніть «Вибрати мітку» і торкніться контрастної мітки на кінці балки (наклейка, яскрава крапка).
+      Далі «Почати запис», збудьте балку легким відхиленням і відпустіть.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>Сигнал переміщення <span class="sub">(живий графік)</span></h3>
+    <div class="livewrap">
+      <div class="liveval" id="optliveval">y = — px</div>
+      <canvas class="chart" id="optchart" width="720" height="240"></canvas>
+    </div>
+    <p class="hint">Вертикальна координата мітки (пікселі) у часі (секунди). Рівна лінія — мітка нерухома, хвиля — балка коливається.</p>
+  </div>
+
+  <div class="card">
+    <h3>Спектр сигналу</h3>
+    <div class="livewrap">
+      <div class="liveval" id="optspeclabel">пік: —</div>
+      <canvas class="chart" id="optspec" width="720" height="240"></canvas>
+    </div>
+    <p class="hint">Домінуюча частота = власна частота коливань балки. Пік має бути чітким і вузьким — це ознака справжніх коливань, а не шуму.</p>
+  </div>
+</section>
+
+<!-- ================= ІНЕРЦІЙНИЙ КАНАЛ ================= -->
+<section id="page-inert" class="hidden">
+  <div class="card">
+    <h3>Інерційний канал <span class="sub">(акселерометр)</span></h3>
+    <div class="phonehint">
+      Телефон кріпиться на вільному кінці балки і коливається разом з нею як вантаж масою m
+      (це враховано в теоретичній моделі). Акселерометр реєструє вертикальні коливання.
+    </div>
+
+    <div class="axbtns">
+      <div class="axbtn" id="ax-x">X<small id="axx">—</small></div>
+      <div class="axbtn active" id="ax-y">Y<small id="axy">—</small></div>
+      <div class="axbtn" id="ax-z">Z<small id="axz">—</small></div>
+    </div>
+
+    <div class="livewrap">
+      <div class="liveval" id="imuliveval">a = — m/s²</div>
+      <canvas class="chart" id="imuchart" width="720" height="240"></canvas>
+    </div>
+    <div class="axlegend">
+      <div class="li"><span class="sw" style="background:#1f5fa8"></span>X</div>
+      <div class="li"><span class="sw" style="background:#d08000"></span>Y</div>
+      <div class="li"><span class="sw" style="background:#1e7d46"></span>Z</div>
+    </div>
+
+    <div class="btnrow" style="margin-top:12px">
+      <button class="btn rec" id="btn-imu-rec">Почати запис</button>
+      <button class="btn" id="btn-imu-clear">Очистити</button>
+    </div>
+
+    <p class="hint">
+      <b>Як користуватись:</b> телефон жорстко кріпиться на кінці балки (скотч, стяжки — без люфту), екраном вгору.
+      Вісь Y має збігатися з напрямком коливань. Натисніть «Почати запис», відхиліть і відпустіть балку.
+      Частота зчитування — максимальна, яку дає система (зазвичай 50–60 Гц).
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>Спектр сигналу</h3>
+    <div class="livewrap">
+      <div class="liveval" id="imuspeclabel">пік: —</div>
+      <canvas class="chart" id="imuspec" width="720" height="240"></canvas>
+    </div>
+    <p class="hint">Домінуюча частота прискорення = власна частота балки. Постійна складова (гравітація) віднімається автоматично.</p>
+  </div>
+</section>
+
+<!-- ================= ТЕОРІЯ ================= -->
+<section id="page-theory" class="hidden">
+  <div class="card">
+    <h3>Теоретична модель <span class="sub">(консольна балка)</span></h3>
+    <div class="frm">
+      <div class="fld full">
+        <label>Матеріал балки</label>
+        <select id="mat">
+          <option value="gypsum">Гіпс (алебастр)</option>
+          <option value="cement">Цементний розчин</option>
+          <option value="pine">Деревина (сосна)</option>
+          <option value="steel">Сталь</option>
+          <option value="alum">Алюміній</option>
+          <option value="pvc">ПВХ-пластик</option>
+          <option value="custom">Інший (ввести E вручну)</option>
+        </select>
+      </div>
+      <div class="fld full hidden" id="fld-E">
+        <label>Модуль пружності E <span class="u">[ГПа]</span></label>
+        <input type="number" id="E" inputmode="decimal" step="0.1" placeholder="напр. 20">
+      </div>
+      <div class="fld">
+        <label>Довжина L <span class="u">[см]</span></label>
+        <input type="number" id="L" inputmode="decimal" step="0.5" value="40">
+      </div>
+      <div class="fld">
+        <label>Ширина b <span class="u">[см]</span></label>
+        <input type="number" id="b" inputmode="decimal" step="0.5" value="3">
+      </div>
+      <div class="fld">
+        <label>Товщина h <span class="u">[см]</span></label>
+        <input type="number" id="h" inputmode="decimal" step="0.2" value="1.5">
+      </div>
+      <div class="fld">
+        <label>Маса телефону m <span class="u">[г]</span></label>
+        <input type="number" id="m" inputmode="decimal" step="10" value="190">
+      </div>
+    </div>
+
+    <div class="theorybox">
+      <div class="row"><span>I = b·h³/12 — момент інерції перерізу</span><span class="v" id="thI">—</span></div>
+      <div class="row"><span>k = 3·E·I/L³ — жорсткість консолі</span><span class="v" id="thK">—</span></div>
+      <div class="row"><span>m_екв = m_телефону + 0,24·m_балки</span><span class="v" id="thM">—</span></div>
+      <div class="row big"><span>f = (1/2π)·√(k/m_екв)</span><span class="v" id="thF">—</span></div>
+    </div>
+    <p class="hint">
+      Модель Ейлера–Бернуллі з приведеною масою балки (коефіцієнт 0,24 для вантажу на кінці).
+      Для оптичного методу телефон на балку не кріпиться — для порівняння з оптикою введіть m = 0.
+    </p>
+  </div>
+</section>
+
+<!-- ================= РЕЗУЛЬТАТИ ================= -->
+<section id="page-res" class="hidden">
+  <div class="card">
+    <h3>Порівняння методів</h3>
+    <div class="resgrid">
+      <div class="resbox opt"><div class="lbl">Відеоаналіз</div><div class="val" id="rOpt">—</div><div class="unit">Гц</div></div>
+      <div class="resbox inert"><div class="lbl">Акселерометр</div><div class="val" id="rImu">—</div><div class="unit">Гц</div></div>
+      <div class="resbox theo"><div class="lbl">Теорія</div><div class="val" id="rTheo">—</div><div class="unit">Гц</div></div>
+    </div>
+    <div class="verdict" id="verdict">
+      Зробіть вимірювання обома каналами (або одним) — і тут з'явиться порівняння з теоретичною частотою та висновок про узгодженість методів.
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Історія вимірювань</h3>
+    <table class="histtable" id="histtable">
+      <thead><tr><th>№</th><th>Метод</th><th>Дата</th><th>f, Гц</th><th>Тривалість</th><th>Частота зчит.</th></tr></thead>
+      <tbody id="histbody"></tbody>
+    </table>
+    <div class="empty" id="histempty">Ще немає вимірювань</div>
+    <div class="btnrow" style="margin-top:10px">
+      <button class="btn small" id="btn-export">Зберегти CSV</button>
+      <button class="btn small" id="btn-clear-hist">Очистити історію</button>
+    </div>
+    <p class="hint">CSV зберігає таблицю час/сигнал для кожного вимірювання — можна відкрити в Excel чи Python і побудувати власні графіки для роботи.</p>
+  </div>
+</section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   Двоканальний вимірювач власної частоти коливань консольної балки.
+   Канал 1 (оптичний): камера + трекінг контрастної мітки (шаблон 31×31)
+   Канал 2 (інерційний): DeviceMotion (акселерометр телефона)
+   Аналіз: детренд + вікно Ганна + FFT + пік у діапазоні 0,2–25 Гц
+   ===================================================================== */
+
+// ---------- Утиліти ----------
+const $ = id => document.getElementById(id);
+const fmt = (x, d=2) => (x===null||x===undefined||!isFinite(x)) ? '—' : x.toFixed(d);
+function toast(msg, ms=2600) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(()=>t.classList.remove('show'), ms);
+}
+
+// ---------- Вкладки ----------
+const tabs = ['opt','inert','theory','res'];
+tabs.forEach(name => {
+  $('tab-'+name).addEventListener('click', () => {
+    tabs.forEach(n => {
+      $('tab-'+n).classList.toggle('active', n===name);
+      $('page-'+n).classList.toggle('hidden', n!==name);
+    });
+    if (name==='res') renderResults();
+    if (name==='theory') updateTheory();
+  });
+});
+
+// =====================================================================
+//  СПІЛЬНА ОБРОБКА СИГНАЛУ: детренд + вікно Ганна + FFT + пік
+// =====================================================================
+function hann(n) { const w=new Float64Array(n); for(let i=0;i<n;i++) w[i]=0.5*(1-Math.cos(2*Math.PI*i/(n-1))); return w; }
+
+function fftRadix2(re, im) {
+  const n = re.length;
+  for (let i=1, j=0; i<n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i],re[j]]=[re[j],re[i]]; [im[i],im[j]]=[im[j],im[i]]; }
+  }
+  for (let len=2; len<=n; len<<=1) {
+    const ang = -2*Math.PI/len;
+    for (let i=0; i<n; i+=len) {
+      for (let k=0; k<len/2; k++) {
+        const c = Math.cos(ang*k), s = Math.sin(ang*k);
+        const ur = re[i+k], ui = im[i+k];
+        const vr = re[i+k+len/2]*c - im[i+k+len/2]*s;
+        const vi = re[i+k+len/2]*s + im[i+k+len/2]*c;
+        re[i+k] = ur+vr; im[i+k] = ui+vi;
+        re[i+k+len/2] = ur-vr; im[i+k+len/2] = ui-vi;
+      }
+    }
+  }
+}
+
+// Домінуюча частота: детренд → вікно Ганна → FFT → параболічна інтерполяція піка
+function dominantFreq(times, values, fmin=0.2, fmax=25) {
+  const n0 = values.length;
+  if (n0 < 32) return null;
+  let fs = n0 / (times[n0-1] - times[0]);
+  if (!isFinite(fs) || fs <= 0) return null;
+  let sx=0, sy=0, sxx=0, sxy=0;
+  for (let i=0;i<n0;i++){ const x=times[i]-times[0]; sx+=x; sy+=values[i]; sxx+=x*x; sxy+=x*values[i]; }
+  const den = n0*sxx - sx*sx;
+  const slope = den ? (n0*sxy - sx*sy)/den : 0;
+  const icept = (sy - slope*sx)/n0;
+  const det = new Float64Array(n0);
+  for (let i=0;i<n0;i++) det[i] = values[i] - (icept + slope*(times[i]-times[0]));
+  let n = 1; while (n*2 <= n0) n <<= 1; if (n<64) { while (n<n0) n<<=1; }
+  const w = hann(n);
+  const re = new Float64Array(n), im = new Float64Array(n);
+  for (let i=0;i<n && i<n0;i++) re[i] = det[i]*w[i];
+  fftRadix2(re, im);
+  const binHz = fs/n;
+  const kmin = Math.max(1, Math.floor(fmin/binHz));
+  const kmax = Math.min(Math.floor(n/2)-1, Math.ceil(fmax/binHz));
+  if (kmax <= kmin) return null;
+  let kbest = kmin, amp = 0;
+  const mag = i => Math.hypot(re[i], im[i]);
+  for (let k=kmin; k<=kmax; k++) { const a = 2*mag(k)/n; if (a > amp) { amp = a; kbest = k; } }
+  if (amp <= 0) return null;
+  const a0 = mag(kbest-1), a1 = mag(kbest), a2 = mag(kbest+1);
+  const denom = (a0 - 2*a1 + a2);
+  const shift = denom ? 0.5*(a0 - a2)/denom : 0;
+  const fPeak = (kbest + Math.max(-0.5, Math.min(0.5, shift))) * binHz;
+  return { freq: fPeak, amp, fs, n };
+}
+
+// =====================================================================
+//  ГРАФІКИ (canvas, без бібліотек)
+// =====================================================================
+const CHART = {
+  bg:'#ffffff', grid:'#e8e8e8', axis:'#b0b0b0',
+  txt:'#666666'
+};
+function setupHiDPI(cv) {
+  const r = cv.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(300, Math.round(r.width*dpr)), h = Math.round((cv.height/cv.width)*w);
+  if (cv.width !== w) { cv.width = w; cv.height = h; }
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0,0,cv.width,cv.height);
+  return {ctx, w:cv.width, h:cv.height, dpr};
+}
+function drawGrid(ctx,w,h,pad) {
+  ctx.strokeStyle = CHART.grid; ctx.lineWidth = 1;
+  for(let i=0;i<=4;i++){ const y=pad.t+(h-pad.t-pad.b)*i/4; ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(w-pad.r,y); ctx.stroke(); }
+  for(let i=0;i<=6;i++){ const x=pad.l+(w-pad.l-pad.r)*i/6; ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,h-pad.b); ctx.stroke(); }
+}
+function drawSignal(cv, times, values, label, color) {
+  const {ctx,w,h,dpr} = setupHiDPI(cv);
+  const pad = {l:44*dpr, r:8*dpr, t:10*dpr, b:22*dpr};
+  ctx.fillStyle = CHART.bg; ctx.fillRect(0,0,w,h);
+  if (!times.length) { ctx.fillStyle=CHART.txt; ctx.font=(12*dpr)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('немає даних — почніть запис', w/2, h/2); return; }
+  drawGrid(ctx,w,h,pad);
+  let vmin=Infinity, vmax=-Infinity, tmin=times[0], tmax=times[times.length-1];
+  for(const v of values){ if(v<vmin)vmin=v; if(v>vmax)vmax=v; }
+  if (vmax-vmin < 1e-9){ vmax+=1; vmin-=1; }
+  const X = t => pad.l + (w-pad.l-pad.r)*(t-tmin)/Math.max(tmax-tmin,1e-9);
+  const Y = v => pad.t + (h-pad.t-pad.b)*(1-(v-vmin)/(vmax-vmin));
+  ctx.strokeStyle=color; ctx.lineWidth=1.6*dpr; ctx.beginPath();
+  for(let i=0;i<times.length;i++){ const x=X(times[i]), y=Y(values[i]); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+  ctx.stroke();
+  ctx.fillStyle=CHART.txt; ctx.font=(10.5*dpr)+'px sans-serif'; ctx.textAlign='right';
+  ctx.fillText(fmt(vmax,1), pad.l-4*dpr, pad.t+10*dpr);
+  ctx.fillText(fmt(vmin,1), pad.l-4*dpr, h-pad.b);
+  ctx.textAlign='center';
+  ctx.fillText(fmt(tmin,1)+' с', pad.l+16*dpr, h-6*dpr);
+  ctx.fillText(fmt(tmax,1)+' с', w-pad.r-14*dpr, h-6*dpr);
+  if(label){ ctx.textAlign='left'; ctx.fillStyle=color; ctx.font='bold '+(11*dpr)+'px sans-serif'; ctx.fillText(label, pad.l+4*dpr, pad.t+12*dpr); }
+}
+function drawSpec(cv, freq, amp, peak, label, color) {
+  const {ctx,w,h,dpr} = setupHiDPI(cv);
+  const pad = {l:44*dpr, r:8*dpr, t:10*dpr, b:24*dpr};
+  ctx.fillStyle = CHART.bg; ctx.fillRect(0,0,w,h);
+  if (!freq.length) { ctx.fillStyle=CHART.txt; ctx.font=(12*dpr)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('спектр з\u2019явиться після запису', w/2, h/2); return; }
+  drawGrid(ctx,w,h,pad);
+  const fmin=freq[0], fmax=freq[freq.length-1];
+  let amax=0; for(const a of amp) if(a>amax) amax=a;
+  if (amax<=0) amax=1;
+  const X = f => pad.l + (w-pad.l-pad.r)*(f-fmin)/(fmax-fmin);
+  const Y = a => pad.t + (h-pad.t-pad.b)*(1-a/amax);
+  ctx.strokeStyle=color; ctx.lineWidth=1.4*dpr; ctx.beginPath();
+  for(let i=0;i<freq.length;i++){ const x=X(freq[i]), y=Y(amp[i]); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+  ctx.stroke();
+  if (peak) {
+    ctx.setLineDash([4*dpr,4*dpr]); ctx.strokeStyle=CHART.axis;
+    ctx.beginPath(); ctx.moveTo(X(peak.f), pad.t); ctx.lineTo(X(peak.f), h-pad.b); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=color; ctx.font='bold '+(12*dpr)+'px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(peak.f.toFixed(2)+' Гц', Math.min(Math.max(X(peak.f), pad.l+30*dpr), w-pad.r-30*dpr), pad.t+14*dpr);
+  }
+  ctx.fillStyle=CHART.txt; ctx.font=(10.5*dpr)+'px sans-serif';
+  ctx.textAlign='right'; ctx.fillText(fmt(amax,2), pad.l-4*dpr, pad.t+10*dpr); ctx.fillText('0', pad.l-4*dpr, h-pad.b);
+  ctx.textAlign='center';
+  ctx.fillText(fmin.toFixed(1)+' Гц', pad.l+14*dpr, h-6*dpr);
+  ctx.fillText(fmax.toFixed(1)+' Гц', w-pad.r-14*dpr, h-6*dpr);
+  if(label){ ctx.textAlign='left'; ctx.fillStyle=color; ctx.font='bold '+(11*dpr)+'px sans-serif'; ctx.fillText(label, pad.l+4*dpr, pad.t+12*dpr); }
+}
+
+// =====================================================================
+//  ОПТИЧНИЙ КАНАЛ: getUserMedia + трекінг мітки 31×31 (NCC)
+// =====================================================================
+const OPT = {
+  stream:null, running:false, recording:false,
+  mark:null,
+  selMode:false,
+  t0:0, times:[], ys:[],
+  fps:0, _fpsCnt:0, _fpsT:performance.now(),
+  lastResult:null,
+  raf:0
+};
+const video = $('video'), overlay = $('overlay');
+
+function padTo2(n){ return n<10?'0'+n:''+n; }
+function dateStr(d){ return padTo2(d.getDate())+'.'+padTo2(d.getMonth()+1)+' '+padTo2(d.getHours())+':'+padTo2(d.getMinutes()); }
+
+async function camStart() {
+  try {
+    OPT.stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode:'environment', width:{ideal:1280}, height:{ideal:720} },
+      audio: false
+    });
+    video.srcObject = OPT.stream;
+    await video.play();
+    OPT.running = true;
+    $('nocam').classList.add('hidden');
+    $('btn-cam').disabled = true;
+    $('btn-cam-off').disabled = false;
+    $('btn-mark').disabled = false;
+    overlay.width = video.videoWidth||1280; overlay.height = video.videoHeight||720;
+    loop();
+    toast('Камеру увімкнено. Виберіть мітку на балці');
+  } catch(e) {
+    toast('Не вдалося відкрити камеру: ' + (e.message||e), 4200);
+  }
+}
+function camStop() {
+  OPT.running=false; cancelAnimationFrame(OPT.raf);
+  if (OPT.stream) OPT.stream.getTracks().forEach(t=>t.stop());
+  OPT.stream=null; video.srcObject=null;
+  $('nocam').classList.remove('hidden');
+  $('btn-cam').disabled=false; $('btn-cam-off').disabled=true; $('btn-mark').disabled=true;
+  $('btn-rec').disabled=true;
+  octx.clearRect(0,0,overlay.width,overlay.height);
+}
+const octx = overlay.getContext('2d', {willReadFrequently:true});
+
+function enableSelect() {
+  if (!OPT.running) { toast('Спочатку увімкніть камеру'); return; }
+  OPT.selMode = true;
+  $('selectmsg').classList.add('show');
+}
+$('camwrap').addEventListener('click', e=>{
+  if (!OPT.selMode) return;
+  const r = overlay.getBoundingClientRect();
+  const cx = (e.clientX - r.left) * (overlay.width / r.width);
+  const cy = (e.clientY - r.top) * (overlay.height / r.height);
+  pickMark(cx, cy);
+});
+
+function pickMark(cx, cy) {
+  const W = overlay.width, H = overlay.height, S = 31;
+  if (cx<0||cy<0||cx>=W||cy>=H) return;
+  const frame = octx.getImageData(0,0,W,H);
+  const tpl = new Float32Array(S*S);
+  let mean=0;
+  const x0=Math.round(cx-S/2), y0=Math.round(cy-S/2);
+  for(let j=0;j<S;j++) for(let i=0;i<S;i++){
+    const x=Math.min(W-1,Math.max(0,x0+i)), y=Math.min(H-1,Math.max(0,y0+j));
+    const g = rgb2gray(frame.data, x, y, W);
+    tpl[j*S+i]=g; mean+=g;
+  }
+  mean/=S*S;
+  for(let i=0;i<S*S;i++) tpl[i]-=mean;
+  OPT.mark = { x:Math.round(cx), y:Math.round(cy), tpl, size:S };
+  OPT.selMode=false;
+  $('selectmsg').classList.remove('show');
+  $('btn-rec').disabled=false;
+  toast('Мітку захоплено, відстеження активне');
+}
+function rgb2gray(data,x,y,W){ const i=(y*W+x)*4; return 0.299*data[i]+0.587*data[i+1]+0.114*data[i+2]; }
+
+// Нормована крос-кореляція: грубий пошук кроком 2 px + уточнення 1 px
+function trackMark(frame) {
+  const {tpl, size:S, x:px, y:py} = OPT.mark;
+  const W = overlay.width, H = overlay.height;
+  const R = 40;
+  const x1 = Math.max(0, px-R), y1 = Math.max(0, py-R);
+  const x2 = Math.min(W-S, px+R), y2 = Math.min(H-S, py+R);
+  if (x2<=x1 || y2<=y1) return null;
+  const IW = new Float64Array((W+1)*(H+1)), IW2 = new Float64Array((W+1)*(H+1));
+  for(let y=0;y<H;y++){
+    let rs=0, rs2=0;
+    for(let x=0;x<W;x++){
+      const g = rgb2gray(frame.data,x,y,W);
+      rs+=g; rs2+=g*g;
+      IW[(y+1)*(W+1)+x+1] = IW[y*(W+1)+x+1] + rs;
+      IW2[(y+1)*(W+1)+x+1] = IW2[y*(W+1)+x+1] + rs2;
+    }
+  }
+  const area = S*S;
+  function winStats(x,y){
+    const s = IW[(y+S)*(W+1)+x+S] - IW[y*(W+1)+x+S] - IW[(y+S)*(W+1)+x] + IW[y*(W+1)+x];
+    const s2 = IW2[(y+S)*(W+1)+x+S] - IW2[y*(W+1)+x+S] - IW2[(y+S)*(W+1)+x] + IW2[y*(W+1)+x];
+    const m = s/area;
+    return { m, varr: Math.max(s2/area - m*m, 1e-6) };
+  }
+  const gray = new Float64Array(W*H);
+  for(let i=0;i<W*H;i++){ const j=i*4; gray[i]=0.299*frame.data[j]+0.587*frame.data[j+1]+0.114*frame.data[j+2]; }
+  const tplN = Math.sqrt(tpl.reduce((s,v)=>s+v*v,0)) || 1;
+  function nccAt(x,y){
+    const {m,varr} = winStats(x,y);
+    let ncc=0;
+    for(let j=0;j<S;j++){
+      const rowT=j*S, rowI=(y+j)*W+x;
+      for(let i=0;i<S;i++) ncc += tpl[rowT+i]*(gray[rowI+i]-m);
+    }
+    return ncc/(Math.sqrt(varr)*tplN);
+  }
+  let best=-1, bx=px, by=py;
+  for(let y=y1; y<=y2; y+=2){
+    for(let x=x1; x<=x2; x+=2){
+      const n = nccAt(x,y);
+      if (n>best){ best=n; bx=x; by=y; }
+    }
+  }
+  for(let y=Math.max(y1,by-2); y<=Math.min(y2,by+2); y+=1){
+    for(let x=Math.max(x1,bx-2); x<=Math.min(x2,bx+2); x+=1){
+      const n = nccAt(x,y);
+      if (n>best){ best=n; bx=x; by=y; }
+    }
+  }
+  if (best < 0.5) return null;
+  OPT.mark.x=bx+(S>>1); OPT.mark.y=by+(S>>1);
+  return {x:OPT.mark.x, y:OPT.mark.y, score:best};
+}
+
+// Головний цикл оптичного каналу
+function loop() {
+  if (!OPT.running) return;
+  const now = performance.now();
+  OPT._fpsCnt++;
+  if (now - OPT._fpsT >= 1000) {
+    OPT.fps = OPT._fpsCnt; OPT._fpsCnt=0; OPT._fpsT=now;
+    $('fpsbadge').textContent = OPT.fps+' fps';
+    $('fpsbadge').classList.remove('hidden');
+  }
+  if (video.readyState >= 2 && OPT.mark) {
+    octx.drawImage(video, 0, 0, overlay.width, overlay.height);
+    const frame = octx.getImageData(0,0,overlay.width,overlay.height);
+    const res = trackMark(frame);
+    if (res) {
+      octx.strokeStyle = res.score>0.8 ? '#1e7d46' : '#d08000';
+      octx.lineWidth = 3;
+      const S=OPT.mark.size;
+      octx.strokeRect(OPT.mark.x-(S>>1)-4, OPT.mark.y-(S>>1)-4, S+8, S+8);
+      $('markinfo').classList.remove('hidden');
+      $('markpos').textContent = 'мітка: '+res.x+','+res.y+' (NCC '+res.score.toFixed(2)+')';
+      if (OPT.recording) {
+        const t = (now - OPT.t0)/1000;
+        OPT.times.push(t); OPT.ys.push(res.y);
+        $('markdelta').textContent = 'запис: '+t.toFixed(1)+' с ('+OPT.ys.length+' кадрів)';
+        drawSignal($('optchart'), OPT.times, OPT.ys, 'y(t), px', '#1f5fa8');
+      } else {
+        $('markdelta').textContent = 'запис зупинено';
+      }
+      $('optliveval').textContent = 'y = '+res.y+' px';
+    } else if (OPT.recording) {
+      $('markdelta').textContent = 'мітку втрачено — покажіть її камері';
+    }
+  } else if (video.readyState >= 2 && !OPT.mark) {
+    octx.drawImage(video, 0, 0, overlay.width, overlay.height);
+  }
+  OPT.raf = requestAnimationFrame(loop);
+}
+
+function optRecStart() {
+  if (!OPT.mark) { toast('Спочатку виберіть мітку'); return; }
+  OPT.recording=true; OPT.t0=performance.now();
+  OPT.times=[]; OPT.ys=[];
+  wlAcquire();
+  $('recbadge').classList.remove('hidden');
+  $('btn-rec').textContent='Зупинити запис';
+  $('btn-rec').classList.remove('rec'); $('btn-rec').classList.add('stop');
+  toast('Запис почато — відхиліть балку і відпустіть');
+}
+function optRecStop() {
+  OPT.recording=false;
+  wlRelease();
+  $('recbadge').classList.add('hidden');
+  $('btn-rec').textContent='Почати запис';
+  $('btn-rec').classList.add('rec'); $('btn-rec').classList.remove('stop');
+  const n = OPT.ys.length;
+  if (n < 64) { toast('Замало кадрів ('+n+') — запишіть щонайменше 3–5 с коливань', 3600); return; }
+  const res = dominantFreq(OPT.times, OPT.ys, 0.2, 25);
+  if (!res) { toast('Не вдалося знайти пік — перевірте освітлення і мітку', 3600); return; }
+  OPT.lastResult = { freq:res.freq, method:'Оптичний', ts:Date.now(), times:[...OPT.times], ys:[...OPT.ys] };
+  RESULTS.opt = { freq:res.freq, ts:Date.now(), dur:OPT.times[OPT.times.length-1]-OPT.times[0], fs:res.fs };
+  pushHistory({method:'Оптичний', ...RESULTS.opt});
+  drawOptSpectrum(res);
+  toast('Власна частота (оптика): '+res.freq.toFixed(2)+' Гц', 4000);
+}
+function drawOptSpectrum(res) {
+  const n = res.n, fs = res.fs;
+  const det = new Float64Array(n), im = new Float64Array(n);
+  const w = hann(n);
+  let sx=0,sy=0,sxx=0,sxy=0;
+  const N=OPT.ys.length;
+  for(let i=0;i<N;i++){ const x=OPT.times[i]-OPT.times[0]; sx+=x; sy+=OPT.ys[i]; sxx+=x*x; sxy+=x*OPT.ys[i]; }
+  const den=N*sxx-sx*sx, slope=den?(N*sxy-sx*sy)/den:0, icept=(sy-slope*sx)/N;
+  for(let i=0;i<n&&i<N;i++) det[i]=(OPT.ys[i]-(icept+slope*(OPT.times[i]-OPT.times[0])))*w[i];
+  fftRadix2(det, im);
+  const kmax=Math.min(n/2-1, Math.round(10/(fs/n)));
+  const fr=[], am=[];
+  for(let k=1;k<=kmax;k++){ fr.push(k*fs/n); am.push(2*Math.hypot(det[k],im[k])/n); }
+  drawSpec($('optspec'), fr, am, {f:res.freq}, 'Амплітуда, px', '#1f5fa8');
+  $('optspeclabel').textContent = 'пік: '+res.freq.toFixed(2)+' Гц @ '+res.fs.toFixed(1)+' fps';
+}
+$('btn-cam').addEventListener('click', camStart);
+$('btn-cam-off').addEventListener('click', camStop);
+$('btn-mark').addEventListener('click', enableSelect);
+$('btn-rec').addEventListener('click', ()=> OPT.recording ? optRecStop() : optRecStart());
+
+// =====================================================================
+//  ІНЕРЦІЙНИЙ КАНАЛ: DeviceMotion — акселерометр телефона
+// =====================================================================
+const IMU = {
+  listening:false, recording:false,
+  ax:'y',
+  t0:0, times:[], vals:[], live:{x:[],y:[],z:[]},
+  tLive0:0,
+  lastAcc:null, lastResult:null
+};
+async function imuStart() {
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const p = await DeviceMotionEvent.requestPermission();
+      if (p !== 'granted') { toast('Доступ до датчиків не надано', 3600); return; }
+    }
+    window.addEventListener('devicemotion', onMotion, true);
+    IMU.listening = true;
+    $('btn-imu-rec').disabled=false;
+    toast('Акселерометр активний');
+  } catch(e) {
+    toast('Датчик недоступний: '+(e.message||e), 3600);
+  }
+}
+function onMotion(ev) {
+  const a = ev.accelerationIncludingGravity || ev.acceleration;
+  if (!a) return;
+  const x = a.x ?? 0, y = a.y ?? 0, z = a.z ?? 0;
+  IMU.lastAcc = {x,y,z};
+  $('axx').textContent = x.toFixed(1);
+  $('axy').textContent = y.toFixed(1);
+  $('axz').textContent = z.toFixed(1);
+  const now = performance.now();
+  if (!IMU.tLive0) IMU.tLive0 = now;
+  ['x','y','z'].forEach(k=>{
+    IMU.live[k].push({t:(now-IMU.tLive0)/1000, v:IMU.lastAcc[k]});
+    if (IMU.live[k].length>600) IMU.live[k].shift();
+  });
+  if (now - (IMU._lastDraw||0) > 120) {
+    IMU._lastDraw = now;
+    drawImuLive();
+  }
+  if (IMU.recording) {
+    const t = (now - IMU.t0)/1000;
+    IMU.times.push(t);
+    IMU.vals.push(IMU.ax==='x'?x : IMU.ax==='y'?y : z);
+    $('imuliveval').textContent = 'a('+IMU.ax+') = '+fmt(IMU.vals[IMU.vals.length-1],2)+' m/s²  |  '+t.toFixed(1)+' с';
+    if (now - (IMU._lastDraw2||0) > 200) {
+      IMU._lastDraw2 = now;
+      drawSignal($('imuchart'), IMU.times, IMU.vals, 'a(t), m/s²', '#d08000');
+    }
+  }
+}
+function drawImuLive() {
+  const cv = $('imuchart');
+  const {ctx,w,h,dpr} = setupHiDPI(cv);
+  const pad = {l:44*dpr, r:8*dpr, t:10*dpr, b:22*dpr};
+  ctx.fillStyle = CHART.bg; ctx.fillRect(0,0,w,h);
+  drawGrid(ctx,w,h,pad);
+  const cols = {x:'#1f5fa8', y:'#d08000', z:'#1e7d46'};
+  let vmin=Infinity, vmax=-Infinity, tmax=0;
+  for(const k of ['x','y','z']) for(const p of IMU.live[k]) { if(p.v<vmin)vmin=p.v; if(p.v>vmax)vmax=p.v; if(p.t>tmax)tmax=p.t; }
+  if (!isFinite(vmin)) { ctx.fillStyle=CHART.txt; ctx.font=(12*dpr)+'px sans-serif'; ctx.textAlign='center'; ctx.fillText('датчик не активний', w/2, h/2); return; }
+  if (vmax-vmin<1){ vmax+=0.5; vmin-=0.5; }
+  const tmin = Math.max(0, tmax-6);
+  const X=t=>pad.l+(w-pad.l-pad.r)*(t-tmin)/Math.max(tmax-tmin,1e-9);
+  const Y=v=>pad.t+(h-pad.t-pad.b)*(1-(v-vmin)/(vmax-vmin));
+  for(const k of ['x','y','z']){
+    ctx.strokeStyle=cols[k]; ctx.lineWidth=1.5*dpr; ctx.beginPath();
+    let first=true;
+    for(const p of IMU.live[k]){ if(p.t<tmin) continue; const x=X(p.t),y=Y(p.v); first?ctx.moveTo(x,y):ctx.lineTo(x,y); first=false; }
+    ctx.stroke();
+  }
+  ctx.fillStyle=CHART.txt; ctx.font=(10.5*dpr)+'px sans-serif'; ctx.textAlign='right';
+  ctx.fillText(fmt(vmax,1), pad.l-4*dpr, pad.t+10*dpr);
+  ctx.fillText(fmt(vmin,1), pad.l-4*dpr, h-pad.b);
+  ctx.textAlign='left';
+  ctx.fillText('останні 6 с', pad.l+4*dpr, pad.t+12*dpr);
+}
+['x','y','z'].forEach(k=>{
+  $('ax-'+k).addEventListener('click', ()=>{
+    IMU.ax=k;
+    ['x','y','z'].forEach(n=>$('ax-'+n).classList.toggle('active', n===k));
+    toast('Вісь аналізу: '+k.toUpperCase());
+  });
+});
+function imuRecToggle() {
+  if (!IMU.listening) { imuStart().then(()=>{ if(IMU.listening) imuRecToggle(); }); return; }
+  if (!IMU.recording) {
+    IMU.recording=true; IMU.t0=performance.now();
+    IMU.times=[]; IMU.vals=[];
+    wlAcquire();
+    $('btn-imu-rec').textContent='Зупинити запис';
+    $('btn-imu-rec').classList.remove('rec'); $('btn-imu-rec').classList.add('stop');
+    toast('Запис прискорення почато — відхиліть і відпустіть балку');
+  } else {
+    IMU.recording=false;
+    wlRelease();
+    $('btn-imu-rec').textContent='Почати запис';
+    $('btn-imu-rec').classList.add('rec'); $('btn-imu-rec').classList.remove('stop');
+    const n=IMU.vals.length;
+    if (n<64){ toast('Замало даних ('+n+') — запишіть 3–5 с коливань',3600); return; }
+    const res = dominantFreq(IMU.times, IMU.vals, 0.2, 25);
+    if (!res){ toast('Пік не знайдено — спробуйте ще раз',3600); return; }
+    IMU.lastResult = { freq:res.freq, method:'Інерційний', ts:Date.now() };
+    RESULTS.imu = { freq:res.freq, ts:Date.now(), dur:IMU.times[IMU.times.length-1]-IMU.times[0], fs:res.fs };
+    pushHistory({method:'Інерційний', ...RESULTS.imu});
+    drawImuSpectrum(res);
+    toast('Власна частота (акселерометр): '+res.freq.toFixed(2)+' Гц', 4000);
+  }
+}
+function drawImuSpectrum(res) {
+  const n=res.n, fs=res.fs;
+  const det=new Float64Array(n), im=new Float64Array(n);
+  const w=hann(n);
+  let sx=0,sy=0,sxx=0,sxy=0;
+  const N=IMU.vals.length;
+  for(let i=0;i<N;i++){ const x=IMU.times[i]-IMU.times[0]; sx+=x; sy+=IMU.vals[i]; sxx+=x*x; sxy+=x*IMU.vals[i]; }
+  const den=N*sxx-sx*sx, slope=den?(N*sxy-sx*sy)/den:0, icept=(sy-slope*sx)/N;
+  for(let i=0;i<n&&i<N;i++) det[i]=(IMU.vals[i]-(icept+slope*(IMU.times[i]-IMU.times[0])))*w[i];
+  fftRadix2(det, im);
+  const kmax=Math.min(n/2-1, Math.round(10/(fs/n)));
+  const fr=[], am=[];
+  for(let k=1;k<=kmax;k++){ fr.push(k*fs/n); am.push(2*Math.hypot(det[k],im[k])/n); }
+  drawSpec($('imuspec'), fr, am, {f:res.freq}, 'Амплітуда, м/s²', '#d08000');
+  $('imuspeclabel').textContent='пік: '+res.freq.toFixed(2)+' Гц @ '+res.fs.toFixed(1)+' Гц';
+}
+$('btn-imu-rec').addEventListener('click', imuRecToggle);
+$('btn-imu-clear').addEventListener('click', ()=>{
+  IMU.times=[]; IMU.vals=[]; IMU.live={x:[],y:[],z:[]}; IMU.tLive0=0;
+  drawImuLive();
+  $('imuliveval').textContent='a = — m/s²';
+  toast('Очищено');
+});
+
+// =====================================================================
+//  ТЕОРІЯ: консольна балка Ейлера–Бернуллі + приведена маса
+// =====================================================================
+const MATS = {
+  gypsum:{E:20,  name:'Гіпс', rho:1.2},
+  cement:{E:30,  name:'Цемент', rho:2.0},
+  pine:  {E:10,  name:'Сосна', rho:0.5},
+  steel: {E:200, name:'Сталь', rho:7.85},
+  alum:  {E:69,  name:'Алюміній', rho:2.7},
+  pvc:   {E:3,   name:'ПВХ', rho:1.4}
+};
+function updateTheory() {
+  const mat = MATS[$('mat').value] || {E:parseFloat($('E').value)||10};
+  const showE = $('mat').value==='custom';
+  $('fld-E').classList.toggle('hidden', !showE);
+  const E = (showE ? (parseFloat($('E').value)||0) : mat.E) * 1e9;
+  const L = (parseFloat($('L').value)||0)/100;
+  const b = (parseFloat($('b').value)||0)/100;
+  const h = (parseFloat($('h').value)||0)/100;
+  const mPhone = (parseFloat($('m').value)||0)/1000;
+  if (E<=0||L<=0||b<=0||h<=0) { $('thI').textContent='—'; $('thK').textContent='—'; $('thM').textContent='—'; $('thF').textContent='—'; RESULTS.theo=null; return; }
+  const I = b*Math.pow(h,3)/12;
+  const k = 3*E*I/Math.pow(L,3);
+  const rho = mat.rho*1000;
+  const mBeam = rho*L*b*h;
+  const mEff = mPhone + 0.24*mBeam;
+  const f = (1/(2*Math.PI))*Math.sqrt(k/mEff);
+  $('thI').textContent = (I*1e12).toFixed(2)+'·10⁻¹² м⁴';
+  $('thK').textContent = (k/1000).toFixed(2)+' кН/м';
+  $('thM').textContent = (mEff*1000).toFixed(0)+' г';
+  $('thF').textContent = f.toFixed(2)+' Гц';
+  RESULTS.theo = { freq:f, I, k, mEff, mBeam, params:{E:showE?$('E').value:mat.E, L:$('L').value, b:$('b').value, h:$('h').value, m:$('m').value, mat:$('mat').value} };
+}
+['mat','E','L','b','h','m'].forEach(id=>$(id).addEventListener('input', updateTheory));
+$('mat').addEventListener('change', updateTheory);
+
+// =====================================================================
+//  РЕЗУЛЬТАТИ + ІСТОРІЯ (localStorage) + CSV
+// =====================================================================
+const RESULTS = {
+  opt:null, imu:null, theo:null
+};
+let HISTORY = [];
+try { HISTORY = JSON.parse(localStorage.getItem('bm_history')||'[]'); } catch(e){ HISTORY=[]; }
+
+function renderResults() {
+  updateTheory();
+  $('rOpt').textContent = RESULTS.opt ? RESULTS.opt.freq.toFixed(2) : '—';
+  $('rImu').textContent = RESULTS.imu ? RESULTS.imu.freq.toFixed(2) : '—';
+  $('rTheo').textContent = RESULTS.theo ? RESULTS.theo.freq.toFixed(2) : '—';
+  const v = $('verdict');
+  const parts = [];
+  if (RESULTS.opt && RESULTS.imu) {
+    const d = Math.abs(RESULTS.opt.freq-RESULTS.imu.freq);
+    const rel = d/Math.max(RESULTS.opt.freq,RESULTS.imu.freq)*100;
+    parts.push('<b>Оптика ↔ акселерометр:</b> розбіжність '+rel.toFixed(1)+'% — '+(rel<15?'<span class="ok">добре узгодження</span>':'<span class="warn">помітна розбіжність, перевірте кріплення і мітку</span>'));
+  }
+  if (RESULTS.theo) {
+    ['opt','imu'].forEach((k,i)=>{
+      if (!RESULTS[k]) return;
+      const rel = Math.abs(RESULTS[k].freq-RESULTS.theo.freq)/RESULTS.theo.freq*100;
+      const nm = i===0?'Оптика':'Акселерометр';
+      parts.push('<b>'+nm+' ↔ теорія:</b> відхилення '+rel.toFixed(1)+'% — '+(rel<25?'<span class="ok">в межах спрощеної моделі</span>':'<span class="warn">модель потребує коригування параметрів (кріплення, E)</span>'));
+    });
+  }
+  if (!RESULTS.opt && !RESULTS.imu) parts.push('Зробіть вимірювання хоча б одним каналом.');
+  if ((RESULTS.opt||RESULTS.imu) && !RESULTS.theo) parts.push('Заповніть параметри у вкладці «Теорія» для порівняння.');
+  v.innerHTML = parts.join('<br><br>');
+  renderHistory();
+}
+function renderHistory() {
+  const tb = $('histbody');
+  tb.innerHTML='';
+  $('histempty').classList.toggle('hidden', HISTORY.length>0);
+  HISTORY.forEach((h,idx)=>{
+    const tr=document.createElement('tr');
+    const cls = h.method==='Оптичний'?'style="color:#1f5fa8"':'style="color:#b05a00"';
+    tr.innerHTML='<td class="n">'+(idx+1)+'</td><td '+cls+'>'+h.method+'</td><td class="n">'+dateStr(new Date(h.ts))+'</td><td class="n"><b>'+h.freq.toFixed(2)+'</b></td><td class="n">'+h.dur.toFixed(1)+' с</td><td class="n">'+h.fs.toFixed(0)+' Гц</td>';
+    tb.appendChild(tr);
+  });
+}
+function saveHistory() {
+  try { localStorage.setItem('bm_history', JSON.stringify(HISTORY.slice(-60))); } catch(e){}
+}
+function pushHistory(entry) {
+  HISTORY.push(entry);
+  saveHistory();
+  renderHistory();
+}
+
+// Wake Lock: екран не гасне під час запису
+let _wl = null;
+async function wlAcquire() {
+  try {
+    if ('wakeLock' in navigator) _wl = await navigator.wakeLock.request('screen');
+  } catch(e) {}
+}
+function wlRelease() { if (_wl) { _wl.release().catch(()=>{}); _wl=null; } }
+
+$('btn-export').addEventListener('click', ()=>{
+  if (!HISTORY.length && !OPT.lastResult && !IMU.lastResult) { toast('Немає даних для експорту'); return; }
+  let csv='';
+  const addArr=(name, times, vals)=>{
+    csv+='\n# '+name+'\nt;signal\n';
+    for(let i=0;i<times.length;i++) csv+=times[i].toFixed(4)+';'+vals[i].toFixed(4)+'\n';
+  };
+  csv+='method;freq_Hz;fs_Hz;duration_s;timestamp\n';
+  HISTORY.forEach(h=>{ csv+=h.method+';'+h.freq.toFixed(3)+';'+h.fs.toFixed(1)+';'+h.dur.toFixed(1)+';'+new Date(h.ts).toISOString()+'\n'; });
+  if (OPT.lastResult) addArr('RAW optical y(t), px', OPT.lastResult.times, OPT.lastResult.ys);
+  if (IMU.lastResult && IMU.times.length) addArr('RAW inertial a(t), m/s2', IMU.times, IMU.vals);
+  const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='beam_monitor_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.csv';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+  toast('Файл CSV збережено');
+});
+$('btn-clear-hist').addEventListener('click', ()=>{
+  if (!confirm('Очистити всю історію вимірювань?')) return;
+  HISTORY=[]; saveHistory(); renderHistory();
+  toast('Історію очищено');
+});
+
+// =====================================================================
+//  СТАРТ
+// =====================================================================
+window.addEventListener('resize', ()=>{
+  if (IMU.listening) drawImuLive();
+});
+drawSignal($('optchart'), [], '', '#1f5fa8');
+drawSpec($('optspec'), [], [], null, '', '#1f5fa8');
+drawSpec($('imuspec'), [], [], null, '', '#d08000');
+drawImuLive();
+updateTheory();
+renderHistory();
+</script>
+</body>
+</html>
