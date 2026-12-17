@@ -329,7 +329,7 @@
 <!-- ================= ТЕОРІЯ ================= -->
 <section id="page-theory" class="hidden">
   <div class="card">
-    <h3>Теоретична модель <span class="sub">(консольна балка)</span></h3>
+    <h3>Теоретична модель <span class="sub"></span></h3>
     <div class="frm">
       <div class="fld full">
         <label>Матеріал балки</label>
@@ -371,10 +371,6 @@
       <div class="row"><span>m_екв = m_телефону + 0,24·m_балки</span><span class="v" id="thM">—</span></div>
       <div class="row big"><span>f = (1/2π)·√(k/m_екв)</span><span class="v" id="thF">—</span></div>
     </div>
-    <p class="hint">
-      Модель Ейлера–Бернуллі з приведеною масою балки (коефіцієнт 0,24 для вантажу на кінці).
-      Для оптичного методу телефон на балку не кріпиться — для порівняння з оптикою введіть m = 0.
-    </p>
   </div>
 </section>
 
@@ -388,7 +384,7 @@
       <div class="resbox theo"><div class="lbl">Теорія</div><div class="val" id="rTheo">—</div><div class="unit">Гц</div></div>
     </div>
     <div class="verdict" id="verdict">
-      Зробіть вимірювання обома каналами (або одним) — і тут з'явиться порівняння з теоретичною частотою та висновок про узгодженість методів.
+      Зробіть вимірювання обома каналами.
     </div>
   </div>
 
@@ -403,7 +399,7 @@
       <button class="btn small" id="btn-export">Зберегти CSV</button>
       <button class="btn small" id="btn-clear-hist">Очистити історію</button>
     </div>
-    <p class="hint">CSV зберігає таблицю час/сигнал для кожного вимірювання — можна відкрити в Excel чи Python і побудувати власні графіки для роботи.</p>
+    <p class="hint"></p>
   </div>
 </section>
 
